@@ -19,12 +19,21 @@ The first time, macOS asks you to allow **Terminal** under *System Settings → 
 
 ## What's on the remote
 
-| Media | Trackpad | Keys |
+| Remote | Trackpad | Keyboard |
 |---|---|---|
-| Play/pause, ⏪ ⏩ 10 s, drag-to-seek strip | 1 finger moves, tap clicks, double-tap double-clicks | Type text and send it to the Mac |
+| Play/pause dial: tap the ring to skip, spin it to scrub | 1 finger moves, tap clicks, double-tap double-clicks | Type text and send it to the Mac |
 | Netflix/Prime mode (← →) or YouTube mode (J / L) | 2-finger scroll, 2-finger tap right-clicks | Arrows, Esc, Tab, Enter, ⌫ |
 | Previous / next track, fullscreen, space | Hold button for drag-and-drop | ⌘Tab app switcher, fullscreen |
 | Volume and brightness sliders, mute, screen off | Speed setting | |
+
+## Bed lock (no more blanket presses)
+
+Lying in bed, legs and blankets press the phone. Tap 🔒, or just leave the phone alone for 30 seconds, and the remote locks itself:
+
+- The screen goes pure black and **ignores every touch**: legs, blankets, palms, several fingers at once.
+- **Slide right** to unlock. **Slide left** to play/pause without unlocking.
+- A slide only counts when one finger starts on the handle and goes most of the way. A second touch cancels it.
+- The phone screen stays on, so you don't need to unlock the phone mid-show. Auto-lock time is in Settings.
 
 ## How it works
 

@@ -7,7 +7,7 @@ import CryptoKit
 import CoreImage
 import ApplicationServices
 
-let VERSION = "0.1.0"
+let VERSION = "0.2.0"
 let BASE_PORT: UInt16 = 8777
 
 // MARK: - Token (kept so a saved phone bookmark keeps working)
@@ -292,6 +292,8 @@ final class Client {
             if key == TOKEN { return respond("200 OK", "text/html; charset=utf-8", Data(PAGE.utf8)) }
             return respond("403 Forbidden", "text/html; charset=utf-8", Data(LOCKED.utf8))
         }
+        if path == "/awake.webm" { return respond("200 OK", "video/webm", AWAKE_WEBM) }
+        if path == "/awake.mp4" { return respond("200 OK", "video/mp4", AWAKE_MP4) }
         if path == "/manifest.json" {
             let m = "{\"name\":\"Couch Remote\",\"short_name\":\"Remote\",\"start_url\":\"/?k=\(key ?? "")\"," +
                 "\"display\":\"standalone\",\"background_color\":\"#0b0b0f\",\"theme_color\":\"#0b0b0f\"}"
