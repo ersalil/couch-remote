@@ -45,8 +45,7 @@ func checkAccess(prompt: Bool) {
     if AXIsProcessTrustedWithOptions(opts) {
         print("  ✅ Mouse & keyboard control: allowed\n"); return
     }
-    let app = ProcessInfo.processInfo.environment["TERM_PROGRAM"].map {
-        ["Apple_Terminal": "Terminal", "iTerm.app": "iTerm", "vscode": "Visual Studio Code"][$0] ?? $0 } ?? "Terminal"
+    let app = PERMISSION_APP
     print("  ⚠️  One-time step for mouse, keys and play/pause:")
     print("     System Settings → Privacy & Security → Accessibility → turn ON \u{1b}[1m\(app)\u{1b}[0m")
     print("     (Volume and brightness already work.) Waiting…\n")
@@ -85,6 +84,8 @@ signal(SIGINT) { _ in
     if Mac.dragging { Mac.setDrag(false) }
     print("\n  👋 Couch Remote stopped.\n"); exit(0)
 }
+PERMISSION_APP = ProcessInfo.processInfo.environment["TERM_PROGRAM"].map {
+    ["Apple_Terminal": "Terminal", "iTerm.app": "iTerm", "vscode": "Visual Studio Code", "WarpTerminal": "Warp", "ghostty": "Ghostty"][$0] ?? $0 } ?? "Terminal"
 Server.onReady = { banner($0) }
 Server.onPhones = { n in print(n > 0 ? "  📱 Phone connected (\(n))" : "  📴 Phone disconnected") }
 Server.onFail = { print("Could not open a port. Is another copy running?"); exit(1) }

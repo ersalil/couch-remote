@@ -7,7 +7,7 @@ import CryptoKit
 import CoreImage
 import ApplicationServices
 
-let VERSION = "0.3.0"
+let VERSION = "0.3.1"
 let BASE_PORT: UInt16 = 8777
 
 // MARK: - Token (kept so a saved phone bookmark keeps working)
@@ -158,13 +158,16 @@ enum Mac {
 
 // MARK: - Commands from the phone
 
+/// The app the user must switch on under Accessibility ("Couch Remote" or the Terminal app's name).
+var PERMISSION_APP = "Terminal"
+
 func stateJSON() -> String {
     let (v, m) = Mac.volume()
     let b = Mac.brightness()
     let name = (Host.current().localizedName ?? "Mac").replacingOccurrences(of: "\"", with: "'")
     return "{\"t\":\"state\",\"vol\":\(v.map(String.init) ?? "null"),\"muted\":\(m)," +
         "\"bri\":\(b.map { String(format: "%.3f", $0) } ?? "null"),\"name\":\"\(name)\"," +
-        "\"ax\":\(AXIsProcessTrusted()),\"v\":\"\(VERSION)\"}"
+        "\"ax\":\(AXIsProcessTrusted()),\"who\":\"\(PERMISSION_APP)\",\"v\":\"\(VERSION)\"}"
 }
 
 var stateTimer: DispatchWorkItem?

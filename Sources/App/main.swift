@@ -59,6 +59,8 @@ final class QRWindow: NSWindowController {
     let link = NSTextField(labelWithString: "")
     let accessRow = NSStackView()
     let accessOK = label("✓  Mouse & keyboard allowed", size: 12.5, color: .secondaryLabelColor)
+    let steps = label("", size: 11.5, color: .secondaryLabelColor)
+    let allow = NSButton(title: "Allow…", target: nil, action: nil)
     let loginBox = NSButton(checkboxWithTitle: "Open Couch Remote at login", target: nil, action: nil)
     var lastURL = ""
 
@@ -125,10 +127,15 @@ final class QRWindow: NSWindowController {
         let warn = label("Allow mouse & keyboard control", size: 13, weight: .medium)
         let warnSub = label("Needed for the trackpad, keys and play/pause. Volume and brightness already work.", size: 11.5, color: .secondaryLabelColor)
         warnSub.preferredMaxLayoutWidth = 300
-        let allow = NSButton(title: "Allow…", target: self, action: #selector(allowAccess))
+        allow.target = self; allow.action = #selector(allowAccess)
+        steps.preferredMaxLayoutWidth = 300
+        steps.isHidden = true
+        let openSettings = NSButton(title: "Open Accessibility settings", target: self, action: #selector(openAXSettings))
+        openSettings.isBordered = false; openSettings.controlSize = .small
+        openSettings.contentTintColor = .linkColor
         allow.bezelStyle = .rounded; allow.keyEquivalent = "\r"
         accessRow.orientation = .vertical; accessRow.spacing = 6; accessRow.alignment = .centerX
-        [warn, warnSub, allow].forEach { accessRow.addArrangedSubview($0) }
+        [warn, warnSub, allow, steps, openSettings].forEach { accessRow.addArrangedSubview($0) }
 
         loginBox.target = self; loginBox.action = #selector(toggleLogin)
         loginBox.isHidden = !LoginItem.available
@@ -167,6 +174,8 @@ final class QRWindow: NSWindowController {
         dot.layer?.backgroundColor = (n > 0 ? NSColor.systemGreen : NSColor.tertiaryLabelColor).cgColor
         let ok = AXIsProcessTrusted()
         accessRow.isHidden = ok; accessOK.isHidden = !ok
+        if ok { steps.isHidden = true; allow.title = "Allow…" }
+        accessOK.textColor = ok && App.shared.justGranted ? .systemGreen : .secondaryLabelColor
         loginBox.state = LoginItem.enabled ? .on : .off
     }
 
@@ -174,7 +183,13 @@ final class QRWindow: NSWindowController {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(lastURL, forType: .string)
     }
-    @objc func allowAccess() { App.shared.allowAccess() }
+    @objc func allowAccess() {
+        App.shared.allowAccess()
+        steps.stringValue = "In the box that appears, click Open System Settings, then switch on Couch Remote. This window updates by itself."
+        steps.isHidden = false
+        allow.title = "Ask again"
+    }
+    @objc func openAXSettings() { App.shared.openAXSettings() }
     @objc func toggleLogin() { LoginItem.set(loginBox.state == .on); refresh() }
 
     func present() {
@@ -233,6 +248,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let t = AXIsProcessTrusted()
             if t != self.wasTrusted {
                 self.wasTrusted = t
+                if t { self.justGranted = true; if self.win.window?.isVisible == true { NSApp.activate(ignoringOtherApps: true) } }
                 Server.clients.values.forEach { $0.sendText(stateJSON()) }
             }
             if self.win.window?.isVisible == true { self.win.refresh() }
@@ -263,7 +279,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Copy Phone Link", action: #selector(copyLink), keyEquivalent: "").target = self
         if !AXIsProcessTrusted() {
             menu.addItem(.separator())
-            let a = menu.addItem(withTitle: "Allow Mouse & Keyboard…", action: #selector(allowAccess), keyEquivalent: "")
+            let a = menu.addItem(withTitle: "Allow Mouse & Keyboard…", action: #selector(allowFromMenu), keyEquivalent: "")
             a.target = self
             a.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
         }
@@ -278,21 +294,31 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showQR() { win.present() }
+    @objc func allowFromMenu() { win.present(); win.allowAccess() }
     @objc func copyLink() {
         guard let u = phoneURL() else { return }
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(u, forType: .string)
     }
     @objc func toggleLogin() { LoginItem.set(!LoginItem.enabled) }
     @objc func openGitHub() { NSWorkspace.shared.open(URL(string: GITHUB)!) }
+    var justGranted = false
+    /// Clear any stale entry (an old build's switch looks ON but doesn't apply), then ask macOS fresh.
     @objc func allowAccess() {
+        if AXIsProcessTrusted() { return }
+        let t = Process(); t.launchPath = "/usr/bin/tccutil"
+        t.arguments = ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "io.github.ersalil.couchremote"]
+        t.standardOutput = FileHandle.nullDevice; t.standardError = FileHandle.nullDevice
+        try? t.run(); t.waitUntilExit()
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(opts) {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-        }
+        _ = AXIsProcessTrustedWithOptions(opts)
+    }
+    @objc func openAXSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 }
 
 let app = NSApplication.shared
+PERMISSION_APP = "Couch Remote"
 app.setActivationPolicy(.accessory)
 app.delegate = App.shared
 app.run()

@@ -6,6 +6,11 @@
 #   CouchRemote.zip       zipped app (used by the Terminal app installer)
 set -e
 cd "$(dirname "$0")"
+# Sign with the project's permanent key when this Mac has it (keeps macOS permissions across updates);
+# anyone else building from source gets a basic ad-hoc signature.
+SIGN_ID=$(security find-identity -p codesigning 2>/dev/null | awk '/"Couch Remote Code Signing"/{print $2; exit}')
+SIGN_ID=${SIGN_ID:--}
+[ "$SIGN_ID" = "-" ] && echo "note: signing ad-hoc (no Couch Remote key on this Mac)"
 VERSION=$(sed -n 's/^let VERSION = "\(.*\)"/\1/p' Sources/Core.swift)
 rm -rf dist && mkdir -p dist/tmp
 
@@ -19,7 +24,7 @@ build() { # name, entry
 # 1. Terminal tool
 build couch Sources/CLI/main.swift
 cp dist/tmp/couch dist/couch
-codesign -s - -f dist/couch 2>/dev/null
+codesign -s "$SIGN_ID" -f -i io.github.ersalil.couchremote.cli dist/couch 2>/dev/null
 
 # 2. App bundle
 build CouchRemote Sources/App/main.swift
@@ -51,7 +56,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSLocalNetworkUsageDescription</key><string>Couch Remote lets your phone on the same Wi-Fi control this Mac.</string>
 </dict></plist>
 PLIST
-codesign -s - -f --deep "$APP" 2>/dev/null
+codesign -s "$SIGN_ID" -f --deep "$APP" 2>/dev/null
+codesign -dr - "$APP" 2>&1 | grep -q "certificate root" && echo "signed with Couch Remote key" || true
 
 # 3. DMG (app + Applications shortcut) and zip
 STAGE=dist/tmp/dmg; mkdir -p $STAGE

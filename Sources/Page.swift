@@ -62,6 +62,9 @@ header{display:flex;align-items:center;gap:12px;padding:max(14px,env(safe-area-i
 .notice b{display:block;font-size:13.5px;font-weight:620;margin-bottom:2px}
 .notice span{display:block;color:var(--fg2);font-size:12.5px;line-height:1.45}
 .notice em{font-style:normal;color:var(--fg)}
+.notice .nx{width:30px;height:30px;margin:-4px -6px 0 0;border-radius:50%;display:grid;place-items:center;color:var(--fg2);flex:none}
+.notice .nx:active{background:rgba(255,255,255,.08)}
+.notice .nx svg{width:16px;height:16px}
 
 main{flex:1;min-height:0;position:relative}
 .view{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;padding:6px 16px 14px;overflow-y:auto;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .22s var(--ease),transform .22s var(--ease)}
@@ -244,6 +247,7 @@ nav button.sel::before{content:"";position:absolute;top:-9px;width:22px;height:3
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.8-1.2"/></symbol>
   <symbol id="i-ppo" viewBox="0 0 24 24"><path d="M4 6.5v11l7.5-5.5z"/><path d="M15.5 6.5v11M19.5 6.5v11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
@@ -261,7 +265,8 @@ nav button.sel::before{content:"";position:absolute;top:-9px;width:22px;height:3
 
 <div class="notice" id="ax">
   <svg class="i"><use href="#i-shield"/></svg>
-  <div><b>One quick step on your Mac</b><span>To use the mouse, keys and play/pause, open <em>System Settings → Privacy &amp; Security → Accessibility</em> and turn on <em>Terminal</em>. Volume and brightness already work.</span></div>
+  <div style="flex:1"><b>One quick step on your Mac</b><span>For mouse, keys and play/pause, switch on <em id="axWho">Couch Remote</em> in <em>System Settings → Privacy &amp; Security → Accessibility</em>. Volume and brightness already work.</span></div>
+  <button class="nx" id="axClose" aria-label="Hide"><svg class="i"><use href="#i-x"/></svg></button>
 </div>
 
 <main>
@@ -425,7 +430,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) send
 
 /* ---------- state ---------- */
 const level = { vol: 50, bri: 50 }, dragging = { vol: false, bri: false };
-let muted = false;
+let muted = false, axHidden = false;
+$('axClose').addEventListener('click', () => { axHidden = true; $('ax').classList.remove('show'); buzz(5); });
 function paint(id){
   $(id).style.setProperty('--v', level[id] + '%');
   $(id + 'V').textContent = Math.round(level[id]);
@@ -433,7 +439,8 @@ function paint(id){
 function render(s){
   $('name').textContent = s.name || 'Your Mac';
   $('ver').textContent = s.v ? 'v' + s.v : '';
-  $('ax').classList.toggle('show', !s.ax);
+  if (s.who) $('axWho').textContent = s.who;
+  $('ax').classList.toggle('show', !s.ax && !axHidden);
   muted = !!s.muted;
   $('vol').classList.toggle('mute', muted);
   $('volIcon').innerHTML = `<use href="#i-${muted ? 'volx' : 'vol'}"/>`;
