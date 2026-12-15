@@ -4,27 +4,31 @@
 
 Watching something on your MacBook from the bed or the couch? Pause, skip 10 seconds, drag to seek, change the volume and brightness, or use your phone as a trackpad and keyboard.
 
-## Start (10 seconds)
+## Get it
 
-1. On your Mac, open **Terminal** and paste:
+### Option 1: the Mac app (easiest)
 
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/ersalil/couch-remote/main/install.sh | sh
-   ```
+**[⬇️ Download Couch Remote for Mac](https://github.com/ersalil/couch-remote/releases/latest/download/CouchRemote.dmg)**: open the file and drag **Couch Remote** into Applications.
 
-2. A QR code appears. Scan it with your phone camera (phone on the **same Wi-Fi**).
-3. That's it. Tip: in Chrome or Safari on the phone, use **Add to Home screen**.
+It lives in your menu bar (the sofa icon). The first time it opens, it shows a QR code. Scan it with your phone camera (phone on the **same Wi-Fi**) and you're in. Tick *Open at login* and it's always ready.
 
-The first time, macOS asks you to allow **Terminal** under *System Settings → Privacy & Security → Accessibility*. This is needed for the mouse, keys and play/pause. Volume and brightness work without it.
+> **First open:** Couch Remote is free and not (yet) signed with a paid Apple developer certificate, so macOS asks before opening it.
+> Open it once. When macOS says it can't verify the app, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+> To skip that step, install the app from Terminal instead:
+> ```sh
+> curl -fsSL https://raw.githubusercontent.com/ersalil/couch-remote/main/install.sh | sh -s -- app
+> ```
 
-## What's on the remote
+### Option 2: one Terminal command (nothing installed)
 
-| Remote | Trackpad | Keyboard |
-|---|---|---|
-| Play/pause dial: tap the ring to skip, spin it to scrub | 1 finger moves, tap clicks, double-tap double-clicks | Type text and send it to the Mac |
-| Netflix/Prime mode (← →) or YouTube mode (J / L) | 2-finger scroll, 2-finger tap right-clicks | Arrows, Esc, Tab, Enter, ⌫ |
-| Previous / next track, fullscreen, space | Hold button for drag-and-drop | ⌘Tab app switcher, fullscreen |
-| Volume and brightness sliders, mute, screen off | Speed setting | |
+```sh
+curl -fsSL https://raw.githubusercontent.com/ersalil/couch-remote/main/install.sh | sh
+```
+A QR code appears right in Terminal. Close the window to stop.
+
+### One permission
+
+For the mouse, keys and play/pause, macOS asks you to allow Couch Remote (or Terminal) under *System Settings → Privacy & Security → Accessibility*. Volume and brightness work without it. Tip: on your phone, use **Add to Home screen**.
 
 ## Bed lock (no more blanket presses)
 
@@ -37,7 +41,7 @@ Lying in bed, legs and blankets press the phone. Tap 🔒, or just leave the pho
 
 ## How it works
 
-- `couch` is one ~500 KB program (Swift, Apple silicon and Intel, macOS 12+). It runs a small web server on your Mac and shows a QR code.
+- The app (or the `couch` Terminal tool) is a small native Swift program for Apple silicon and Intel, macOS 12+. It runs a tiny web server on your Mac and shows a QR code.
 - Your phone opens that page over your **local Wi-Fi**. Nothing goes through the internet or any server of ours. It works with the internet off.
 - The QR link contains a random key. Anyone on your Wi-Fi without the key gets a lock page.
 - While it's running, the Mac won't fall asleep from inactivity. Press **Ctrl+C** or close the window to stop it.
@@ -49,16 +53,17 @@ Lying in bed, legs and blankets press the phone. Tap 🔒, or just leave the pho
 
 ## Uninstall
 
+Quit it from the menu bar, drag **Couch Remote** from Applications to the Trash, then run:
 ```sh
 rm -rf ~/Library/Application\ Support/CouchRemote
 ```
-Then turn off Terminal under *Privacy & Security → Accessibility* if you like.
+You can also remove it from *Privacy & Security → Accessibility*.
 
 ## Build from source
 
 ```sh
-./build.sh        # needs Xcode command line tools → dist/couch
-./dist/couch
+swift tools/make-icon.swift assets/icon-1024.png   # only if you change the icon
+./build.sh   # needs Xcode command line tools → dist/: couch, Couch Remote.app, CouchRemote.dmg
 ```
 
 MIT licensed.
