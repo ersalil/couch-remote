@@ -90,4 +90,4 @@ Server.onReady = { banner($0) }
 Server.onPhones = { n in print(n > 0 ? "  📱 Phone connected (\(n))" : "  📴 Phone disconnected") }
 Server.onFail = { print("Could not open a port. Is another copy running?"); exit(1) }
 Server.start(BASE_PORT)
-dispatchMain()
+RunLoop.main.run()

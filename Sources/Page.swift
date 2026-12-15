@@ -101,6 +101,11 @@ main{flex:1;min-height:0;position:relative}
 .bar{display:flex;justify-content:space-between;gap:10px}
 .bar .round{width:auto;flex:1;height:52px;border-radius:var(--r-sm)}
 .bar .round svg{width:22px;height:22px}
+.bar .round{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:62px}
+.bar .round small{font-size:10.5px;font-weight:600;color:var(--fg3);letter-spacing:.01em;white-space:nowrap}
+.bar .round.active{background:var(--fg);color:#0b0b0d;box-shadow:0 0 0 4px var(--acc-d)}
+.bar .round.active small{color:#3a3a42}
+.bar .round.wait{opacity:.6}
 
 /* segmented control */
 .segctl{display:flex;align-items:center;gap:10px}
@@ -286,10 +291,10 @@ nav button.sel::before{content:"";position:absolute;top:-9px;width:22px;height:3
     </div>
 
     <div class="bar">
-      <button class="round" data-send="media prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button>
-      <button class="round" data-send="k f" aria-label="Fullscreen"><svg class="i"><use href="#i-full"/></svg></button>
-      <button class="round" data-send="sleepdisplay" aria-label="Screen off"><svg class="i"><use href="#i-moon"/></svg></button>
-      <button class="round" data-send="media next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="round" data-send="media prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg><small>Previous</small></button>
+      <button class="round" id="fsBtn" aria-pressed="false"><svg class="i"><use href="#i-full"/></svg><small id="fsLbl">Fullscreen</small></button>
+      <button class="round" id="scrBtn" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg><small id="scrLbl">Screen off</small></button>
+      <button class="round" data-send="media next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg><small>Next</small></button>
     </div>
 
     <div class="pill" id="vol"><div class="fill"></div><div class="lab"><svg class="i" id="volIcon"><use href="#i-vol"/></svg><span>Volume</span><span class="v num" id="volV">–</span></div></div>
@@ -446,8 +451,20 @@ function render(s){
   $('volIcon').innerHTML = `<use href="#i-${muted ? 'volx' : 'vol'}"/>`;
   if (s.vol == null) { $('vol').classList.add('off'); $('volV').textContent = 'Fixed'; }
   else { $('vol').classList.remove('off'); if (!dragging.vol) { level.vol = s.vol; paint('vol'); } if (muted) $('volV').textContent = 'Muted'; }
+  setToggle('scrBtn', 'scrLbl', !!s.screenOff, 'Wake screen', 'Screen off');
+  setToggle('fsBtn', 'fsLbl', s.fs === true, 'Exit full', 'Fullscreen');
   if (s.bri == null) { $('bri').classList.add('off'); $('briV').textContent = '—'; }
   else if (!dragging.bri) { $('bri').classList.remove('off'); level.bri = Math.round(s.bri * 100); paint('bri'); }
+}
+
+/* ---------- two-way buttons (state comes back from the Mac) ---------- */
+function setToggle(btn, lbl, on, onText, offText){
+  const b = $(btn); b.classList.remove('wait');
+  b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
+  $(lbl).textContent = on ? onText : offText;
+}
+for (const [btn, cmd] of [['scrBtn', 'screen toggle'], ['fsBtn', 'fs toggle']]) {
+  $(btn).addEventListener('click', () => { buzz(12); $(btn).classList.add('wait'); send(cmd); });
 }
 
 /* ---------- generic buttons ---------- */

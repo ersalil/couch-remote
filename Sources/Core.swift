@@ -6,8 +6,9 @@ import Network
 import CryptoKit
 import CoreImage
 import ApplicationServices
+import IOKit.pwr_mgt
 
-let VERSION = "0.3.1"
+let VERSION = "0.3.2"
 let BASE_PORT: UInt16 = 8777
 
 // MARK: - Token (kept so a saved phone bookmark keeps working)
@@ -158,6 +159,50 @@ enum Mac {
 
 // MARK: - Commands from the phone
 
+// MARK: - Screen and fullscreen state
+
+enum Screen {
+    static var isOff: Bool { CGDisplayIsAsleep(Mac.screen) != 0 }
+    static func off() {
+        let t = Process(); t.launchPath = "/usr/bin/pmset"; t.arguments = ["displaysleepnow"]; try? t.run()
+    }
+    static func on() {
+        var id: IOPMAssertionID = 0
+        IOPMAssertionDeclareUserActivity("Couch Remote" as CFString, kIOPMUserActiveLocal, &id)
+        Mac.move(0, 0)
+    }
+}
+
+enum Fullscreen {
+    /// The frontmost app's window, found from the on-screen window list (works without a run loop).
+    static func frontWindow() -> AXUIElement? {
+        guard AXIsProcessTrusted(),
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let top = list.first(where: { ($0[kCGWindowLayer as String] as? Int) == 0 }),
+              let pid = top[kCGWindowOwnerPID as String] as? pid_t else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        var w: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &w) == .success, let w else { return nil }
+        return (w as! AXUIElement)
+    }
+    static var isOn: Bool? {
+        guard let w = frontWindow() else { return nil }
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(w, "AXFullScreen" as CFString, &v) == .success else { return nil }
+        return v as? Bool
+    }
+    /// Fullscreen on: press F (what video players expect). Fullscreen off: leave it the macOS way,
+    /// which works for video players and normal apps alike; Esc as a fallback.
+    static func toggle() {
+        if isOn == true {
+            if let w = frontWindow(), AXUIElementSetAttributeValue(w, "AXFullScreen" as CFString, kCFBooleanFalse) == .success { return }
+            Mac.key("esc")
+        } else {
+            Mac.key("f")
+        }
+    }
+}
+
 /// The app the user must switch on under Accessibility ("Couch Remote" or the Terminal app's name).
 var PERMISSION_APP = "Terminal"
 
@@ -167,13 +212,34 @@ func stateJSON() -> String {
     let name = (Host.current().localizedName ?? "Mac").replacingOccurrences(of: "\"", with: "'")
     return "{\"t\":\"state\",\"vol\":\(v.map(String.init) ?? "null"),\"muted\":\(m)," +
         "\"bri\":\(b.map { String(format: "%.3f", $0) } ?? "null"),\"name\":\"\(name)\"," +
+        "\"screenOff\":\(Screen.isOff),\"fs\":\(Fullscreen.isOn.map { "\($0)" } ?? "null")," +
         "\"ax\":\(AXIsProcessTrusted()),\"who\":\"\(PERMISSION_APP)\",\"v\":\"\(VERSION)\"}"
 }
 
 var stateTimer: DispatchWorkItem?
+var lastState = ""
+var stateLoop: DispatchSourceTimer?
+
+/// Send the Mac's state to every phone (only when something changed, unless forced).
+func broadcastState(force: Bool = false) {
+    guard Server.phoneCount > 0 else { return }
+    let s = stateJSON()
+    if !force && s == lastState { return }
+    lastState = s
+    Server.clients.values.forEach { $0.sendText(s) }
+}
+
+/// Every 2 s: keeps phone buttons true to what happened on the Mac itself (Esc, keyboard volume…).
+func startStateLoop() {
+    let t = DispatchSource.makeTimerSource(queue: .main)
+    t.schedule(deadline: .now() + 2, repeating: 2)
+    t.setEventHandler { broadcastState() }
+    t.resume()
+    stateLoop = t
+}
 func pushStateSoon(_ delay: Double = 0.12) {
     stateTimer?.cancel()
-    let w = DispatchWorkItem { let s = stateJSON(); Server.clients.values.forEach { $0.sendText(s) } }
+    let w = DispatchWorkItem { broadcastState(force: true) }
     stateTimer = w
     DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: w)
 }
@@ -208,8 +274,18 @@ func handle(_ msg: String, from c: Client) {
         default: break
         }
         pushStateSoon()
-    case "sleepdisplay":
-        let t = Process(); t.launchPath = "/usr/bin/pmset"; t.arguments = ["displaysleepnow"]; try? t.run()
+    case "sleepdisplay": Screen.off(); pushStateSoon(1.5)          // older pages
+    case "screen":
+        switch a {
+        case "off": Screen.off()
+        case "on": Screen.on()
+        default: Screen.isOff ? Screen.on() : Screen.off()
+        }
+        pushStateSoon(1.2)
+    case "fs":
+        Fullscreen.toggle()
+        pushStateSoon(1.0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { broadcastState() }
     case "state": c.sendText(stateJSON())
     default: break
     }
@@ -364,7 +440,7 @@ enum Server {
         }
         l.stateUpdateHandler = { s in
             switch s {
-            case .ready: Server.port = port; onReady?(port)
+            case .ready: Server.port = port; if stateLoop == nil { startStateLoop() }; onReady?(port)
             case .failed: l.cancel(); start(port + 1)
             default: break
             }
