@@ -2,6 +2,8 @@
 
 **Control your Mac from your phone's browser. No app on the phone, no account, one command on the Mac.**
 
+🌐 **Website:** https://ersalil.github.io/couch-remote/
+
 Watching something on your MacBook from the bed or the couch? Pause, skip 10 seconds, drag to seek, change the volume and brightness, or use your phone as a trackpad and keyboard.
 
 ## Get it
