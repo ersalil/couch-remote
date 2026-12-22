@@ -4,7 +4,19 @@
 
 🌐 **Website:** https://ersalil.github.io/couch-remote/
 
-Watching something on your MacBook from the bed or the couch? Pause, skip 10 seconds, drag to seek, change the volume and brightness, or use your phone as a trackpad and keyboard.
+Watching something on your MacBook from the bed or the couch? Pause, skip 10 seconds, drag to seek, change the volume and brightness, or use your phone as a trackpad and keyboard. Giving a talk? Your phone becomes a clicker. Want to see what's on the Mac? Its screen shows up live on your phone, and you can touch it.
+
+## Pick what you're doing
+
+The phone page opens with five simple modes:
+
+| Mode | What you get |
+|---|---|
+| **Watch** | Play/pause dial (tap the ring to skip, spin to scrub), volume, brightness, fullscreen, screen off |
+| **Present** | Keynote, PowerPoint or Google Slides: start/end the show, a big Next button (swipe back), black screen, talk timer |
+| **Browse** | Swipe to scroll, top/bottom, page up/down, back/forward, bigger/smaller text, next tab |
+| **Mouse** | Full trackpad with clicks, two-finger scroll and drag, plus the keyboard |
+| **Screen** | Your Mac's screen live on the phone. Tap = click, hold = right-click, hold and move = drag, swipe = scroll, pinch = zoom. Turn the phone sideways to fill it |
 
 ## Get it
 
@@ -28,9 +40,12 @@ curl -fsSL https://raw.githubusercontent.com/ersalil/couch-remote/main/install.s
 ```
 A QR code appears right in Terminal. Close the window to stop.
 
-### One permission
+### Permissions
 
-For the mouse, keys and play/pause, macOS asks you to allow Couch Remote (or Terminal) under *System Settings → Privacy & Security → Accessibility*. Volume and brightness work without it. Tip: on your phone, use **Add to Home screen**.
+- **Accessibility** (mouse, keys, play/pause): allow Couch Remote (or Terminal) under *System Settings → Privacy & Security → Accessibility*. Volume and brightness work without it.
+- **Screen & System Audio Recording** (only for the Screen mode): switch on Couch Remote there, then click **Quit & Reopen** in the Couch Remote window. The picture goes straight to your phone over Wi-Fi; nothing is recorded or saved. Needs macOS 12.3 or later.
+
+Tip: on your phone, use **Add to Home screen**.
 
 ## Bed lock (no more blanket presses)
 

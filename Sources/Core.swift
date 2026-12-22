@@ -7,8 +7,10 @@ import CryptoKit
 import CoreImage
 import ApplicationServices
 import IOKit.pwr_mgt
+import ScreenCaptureKit
+import CoreMedia
 
-let VERSION = "0.3.2"
+let VERSION = "0.4.0"
 let BASE_PORT: UInt16 = 8777
 
 // MARK: - Token (kept so a saved phone bookmark keeps working)
@@ -72,6 +74,15 @@ enum Mac {
         }
     }
 
+    /// Normalized (0…1) point on the mirrored display → global screen point.
+    static func point(_ x: Double, _ y: Double) -> CGPoint {
+        let b = Mirror.displayBounds
+        return CGPoint(x: b.minX + CGFloat(min(max(x, 0), 1)) * b.width, y: b.minY + CGFloat(min(max(y, 0), 1)) * b.height)
+    }
+    static func moveTo(_ p: CGPoint) {
+        post(CGEvent(mouseEventSource: nil, mouseType: dragging ? .leftMouseDragged : .mouseMoved, mouseCursorPosition: p, mouseButton: .left))
+    }
+
     static func setDrag(_ on: Bool) {
         guard on != dragging else { return }
         dragging = on
@@ -87,6 +98,8 @@ enum Mac {
     static let keys: [String: CGKeyCode] = [
         "left": 123, "right": 124, "down": 125, "up": 126, "space": 49, "enter": 36, "esc": 53,
         "back": 51, "tab": 48, "f": 3, "j": 38, "k": 40, "l": 37, "m": 46, "c": 8, "n": 45, "p": 35,
+        "pagedown": 121, "pageup": 116, "home": 115, "end": 119, "b": 11, "w": 13, "t": 17, "r": 15, "a": 0,
+        "lbracket": 33, "rbracket": 30, "equal": 24, "minus": 27, "zero": 29,
     ]
     static func key(_ name: String, _ mods: String = "") {
         guard let code = keys[name] else { return }
@@ -213,7 +226,7 @@ func stateJSON() -> String {
     return "{\"t\":\"state\",\"vol\":\(v.map(String.init) ?? "null"),\"muted\":\(m)," +
         "\"bri\":\(b.map { String(format: "%.3f", $0) } ?? "null"),\"name\":\"\(name)\"," +
         "\"screenOff\":\(Screen.isOff),\"fs\":\(Fullscreen.isOn.map { "\($0)" } ?? "null")," +
-        "\"ax\":\(AXIsProcessTrusted()),\"who\":\"\(PERMISSION_APP)\",\"v\":\"\(VERSION)\"}"
+        "\"sr\":\(CGPreflightScreenCaptureAccess()),\"ax\":\(AXIsProcessTrusted()),\"who\":\"\(PERMISSION_APP)\",\"v\":\"\(VERSION)\"}"
 }
 
 var stateTimer: DispatchWorkItem?
@@ -286,6 +299,29 @@ func handle(_ msg: String, from c: Client) {
         Fullscreen.toggle()
         pushStateSoon(1.0)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { broadcastState() }
+    case "pa": Mac.moveTo(Mac.point(Double(a) ?? 0, Double(b) ?? 0))          // touch screen: hover/move
+    case "pc":                                                                  // touch screen: click at a spot
+        let q = b.split(separator: " ")
+        let pt = Mac.point(Double(a) ?? 0, Double(q.first ?? "0") ?? 0)
+        Mac.moveTo(pt); Mac.click(q.count > 1 ? String(q[1]) : "l")
+    case "pd":                                                                  // touch screen: press / release
+        let q = b.split(separator: " ")
+        if q.count == 2 { Mac.moveTo(Mac.point(Double(q[0]) ?? 0, Double(q[1]) ?? 0)) }
+        Mac.setDrag(a == "1")
+    case "mirror":
+        switch a {
+        case "on": c.mirror = true; c.frameInFlight = false
+        case "off": c.mirror = false
+        case "q": Mirror.setQuality(b)
+        default: break
+        }
+        Mirror.update()
+        c.sendText(Mirror.infoJSON())
+        if c.mirror, let f = Mirror.lastFrame { c.sendFrameImage(f) }
+    case "sr":                                                                  // ask for Screen Recording
+        if !CGRequestScreenCaptureAccess() {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        }
     case "state": c.sendText(stateJSON())
     default: break
     }
@@ -298,6 +334,8 @@ final class Client {
     var buf = Data()
     var isWS = false
     var closed = false
+    var mirror = false          // this phone is watching the screen
+    var frameInFlight = false   // drop frames while the last one is still on its way
     init(_ c: NWConnection) { conn = c }
 
     func start() {
@@ -325,6 +363,7 @@ final class Client {
         if isWS && Mac.dragging { Mac.setDrag(false) }
         conn.cancel()
         Server.clients[ObjectIdentifier(self)] = nil
+        if mirror { mirror = false; Mirror.update() }
         if isWS { Server.phoneCount -= 1; Server.logPhones() }
     }
 
@@ -409,6 +448,17 @@ final class Client {
     }
 
     func sendText(_ s: String) { if isWS { sendFrame(1, Data(s.utf8)) } }
+    func sendFrameImage(_ jpeg: Data) {
+        guard isWS, !closed, !frameInFlight else { return }
+        frameInFlight = true
+        var f = Data([0x82])
+        let n = jpeg.count
+        if n < 126 { f.append(UInt8(n)) }
+        else if n < 65536 { f.append(126); f.append(UInt8(n >> 8)); f.append(UInt8(n & 0xff)) }
+        else { f.append(127); for sh in stride(from: 56, through: 0, by: -8) { f.append(UInt8((n >> sh) & 0xff)) } }
+        f.append(jpeg)
+        conn.send(content: f, completion: .contentProcessed { [weak self] _ in DispatchQueue.main.async { self?.frameInFlight = false } })
+    }
     func sendFrame(_ op: UInt8, _ payload: Data) {
         guard !closed else { return }
         var f = Data([0x80 | op])
@@ -487,4 +537,116 @@ func qrMatrix(_ s: String) -> [[Bool]] {
         ctx?.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
     }
     return (0..<h).map { y in (0..<w).map { x in px[y * w + x] < 128 } }
+}
+
+
+// MARK: - Screen mirror (ScreenCaptureKit → JPEG frames over the WebSocket)
+
+enum Mirror {
+    static var displayBounds: CGRect = CGDisplayBounds(CGMainDisplayID())
+    static var lastFrame: Data?
+    static var maxSide = 1280, quality: CGFloat = 0.55, fps: Int32 = 15
+    static var running = false
+    static var status = "idle"          // idle | starting | live | denied | unsupported | error
+    static var impl: AnyObject?
+
+    static func setQuality(_ q: String) {
+        switch q {
+        case "fast": maxSide = 960; quality = 0.45; fps = 20
+        case "sharp": maxSide = 1800; quality = 0.65; fps = 12
+        default: maxSide = 1280; quality = 0.55; fps = 15
+        }
+        if running { stop(); update() }
+    }
+
+    static func infoJSON() -> String {
+        let b = displayBounds
+        return "{\"t\":\"mirror\",\"status\":\"\(status)\",\"w\":\(Int(b.width)),\"h\":\(Int(b.height))}"
+    }
+    static func tellWatchers() { let j = infoJSON(); Server.clients.values.filter { $0.mirror }.forEach { $0.sendText(j) } }
+
+    static func update() {
+        let want = Server.clients.values.contains { $0.mirror }
+        if want && !running { start() } else if !want && running { stop() }
+    }
+
+    static func start() {
+        guard #available(macOS 12.3, *) else { status = "unsupported"; tellWatchers(); return }
+        guard CGPreflightScreenCaptureAccess() else { status = "denied"; tellWatchers(); return }
+        running = true; status = "starting"
+        let m = MirrorStream(); impl = m
+        m.start()
+    }
+    static func stop() {
+        running = false; status = "idle"
+        if #available(macOS 12.3, *) { (impl as? MirrorStream)?.stop() }
+        impl = nil; lastFrame = nil
+    }
+
+    /// Called on the main queue with each new JPEG.
+    static func deliver(_ jpeg: Data) {
+        lastFrame = jpeg
+        for c in Server.clients.values where c.mirror { c.sendFrameImage(jpeg) }
+    }
+    static var anyoneReady: Bool { Server.clients.values.contains { $0.mirror && !$0.frameInFlight } }
+}
+
+@available(macOS 12.3, *)
+final class MirrorStream: NSObject, SCStreamOutput, SCStreamDelegate {
+    var stream: SCStream?
+    let queue = DispatchQueue(label: "couch.mirror")
+    let ctx = CIContext()
+    let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+    var ready = true    // mirrors Mirror.anyoneReady, read off-main
+
+    func start() {
+        SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, err in
+            DispatchQueue.main.async {
+                guard Mirror.running, Mirror.impl === self else { return }
+                let main = CGMainDisplayID()
+                guard let content, let d = content.displays.first(where: { $0.displayID == main }) ?? content.displays.first else {
+                    Mirror.status = err == nil ? "error" : "denied"; Mirror.running = false; Mirror.tellWatchers(); return
+                }
+                Mirror.displayBounds = CGDisplayBounds(d.displayID)
+                let cfg = SCStreamConfiguration()
+                let w = Double(d.width), h = Double(d.height)
+                let scale = min(2.0, Double(Mirror.maxSide) / max(w, h))
+                cfg.width = Int(w * scale) & ~1
+                cfg.height = Int(h * scale) & ~1
+                cfg.minimumFrameInterval = CMTime(value: 1, timescale: Mirror.fps)
+                cfg.pixelFormat = kCVPixelFormatType_32BGRA
+                cfg.showsCursor = true
+                cfg.queueDepth = 3
+                let s = SCStream(filter: SCContentFilter(display: d, excludingWindows: []), configuration: cfg, delegate: self)
+                do { try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: self.queue) } catch {
+                    Mirror.status = "error"; Mirror.running = false; Mirror.tellWatchers(); return
+                }
+                self.stream = s
+                s.startCapture { err in
+                    DispatchQueue.main.async {
+                        Mirror.status = err == nil ? "live" : "error"
+                        if err != nil { Mirror.running = false }
+                        Mirror.tellWatchers()
+                    }
+                }
+            }
+        }
+    }
+    func stop() { stream?.stopCapture { _ in }; stream = nil }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        DispatchQueue.main.async { Mirror.status = "error"; Mirror.running = false; Mirror.tellWatchers() }
+    }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sb.isValid,
+              let att = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let raw = att.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
+              let pb = CMSampleBufferGetImageBuffer(sb) else { return }
+        DispatchQueue.main.sync { ready = Mirror.anyoneReady }
+        guard ready else { return }   // phone still busy with the last frame: skip this one
+        let opts = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): Mirror.quality]
+        guard let jpeg = ctx.jpegRepresentation(of: CIImage(cvPixelBuffer: pb), colorSpace: srgb, options: opts) else { return }
+        DispatchQueue.main.async { Mirror.deliver(jpeg) }
+    }
 }

@@ -61,6 +61,11 @@ final class QRWindow: NSWindowController {
     let accessOK = label("✓  Mouse & keyboard allowed", size: 12.5, color: .secondaryLabelColor)
     let steps = label("", size: 11.5, color: .secondaryLabelColor)
     let allow = NSButton(title: "Allow…", target: nil, action: nil)
+    let srRow = NSStackView()
+    let srOK = label("✓  Screen sharing allowed", size: 12.5, color: .secondaryLabelColor)
+    let srSteps = label("", size: 11.5, color: .secondaryLabelColor)
+    let srAllow = NSButton(title: "Allow…", target: nil, action: nil)
+    let srReopen = NSButton(title: "Quit & Reopen", target: nil, action: nil)
     let loginBox = NSButton(checkboxWithTitle: "Open Couch Remote at login", target: nil, action: nil)
     var lastURL = ""
 
@@ -137,6 +142,19 @@ final class QRWindow: NSWindowController {
         accessRow.orientation = .vertical; accessRow.spacing = 6; accessRow.alignment = .centerX
         [warn, warnSub, allow, steps, openSettings].forEach { accessRow.addArrangedSubview($0) }
 
+        // Screen Recording (only for the phone's Screen tab)
+        let srTitle = label("Allow screen sharing (optional)", size: 13, weight: .medium)
+        let srSub = label("Lets the Screen tab show your Mac's screen on the phone. Nothing is recorded or stored.", size: 11.5, color: .secondaryLabelColor)
+        srSub.preferredMaxLayoutWidth = 300
+        srSteps.preferredMaxLayoutWidth = 300; srSteps.isHidden = true
+        srAllow.target = self; srAllow.action = #selector(allowScreen); srAllow.bezelStyle = .rounded
+        srReopen.target = self; srReopen.action = #selector(reopen); srReopen.bezelStyle = .rounded; srReopen.isHidden = true
+        let srButtons = NSStackView(views: [srAllow, srReopen]); srButtons.spacing = 8
+        let srSettings = NSButton(title: "Open Screen Recording settings", target: self, action: #selector(openSRSettings))
+        srSettings.isBordered = false; srSettings.controlSize = .small; srSettings.contentTintColor = .linkColor
+        srRow.orientation = .vertical; srRow.spacing = 6; srRow.alignment = .centerX
+        [srTitle, srSub, srButtons, srSteps, srSettings].forEach { srRow.addArrangedSubview($0) }
+
         loginBox.target = self; loginBox.action = #selector(toggleLogin)
         loginBox.isHidden = !LoginItem.available
 
@@ -144,11 +162,12 @@ final class QRWindow: NSWindowController {
         sep.translatesAutoresizingMaskIntoConstraints = false
         sep.widthAnchor.constraint(equalToConstant: 300).isActive = true
 
-        let stack = NSStackView(views: [icon, title, sub, card, statusRow, linkRow, sep, accessRow, accessOK, loginBox])
+        let stack = NSStackView(views: [icon, title, sub, card, statusRow, linkRow, sep, accessRow, accessOK, srRow, srOK, loginBox])
         stack.orientation = .vertical; stack.alignment = .centerX; stack.spacing = 12
         stack.setCustomSpacing(6, after: icon); stack.setCustomSpacing(4, after: title)
         stack.setCustomSpacing(22, after: sub); stack.setCustomSpacing(20, after: card)
         stack.setCustomSpacing(6, after: statusRow); stack.setCustomSpacing(16, after: linkRow); stack.setCustomSpacing(16, after: sep)
+        stack.setCustomSpacing(18, after: accessRow)
         stack.translatesAutoresizingMaskIntoConstraints = false
         bg.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -176,6 +195,8 @@ final class QRWindow: NSWindowController {
         accessRow.isHidden = ok; accessOK.isHidden = !ok
         if ok { steps.isHidden = true; allow.title = "Allow…" }
         accessOK.textColor = ok && App.shared.justGranted ? .systemGreen : .secondaryLabelColor
+        let sr = CGPreflightScreenCaptureAccess()
+        srRow.isHidden = sr; srOK.isHidden = !sr
         loginBox.state = LoginItem.enabled ? .on : .off
     }
 
@@ -190,6 +211,22 @@ final class QRWindow: NSWindowController {
         allow.title = "Ask again"
     }
     @objc func openAXSettings() { App.shared.openAXSettings() }
+    @objc func allowScreen() {
+        // First time macOS shows its own box; after that it only answers "no", so open the settings pane.
+        if !CGRequestScreenCaptureAccess() { openSRSettings() }
+        srSteps.stringValue = "Switch on Couch Remote under Screen & System Audio Recording, then click Quit & Reopen. macOS only applies this after a restart."
+        srSteps.isHidden = false; srReopen.isHidden = false; srReopen.keyEquivalent = "\r"
+    }
+    @objc func openSRSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+    }
+    @objc func reopen() {
+        let path = Bundle.main.bundlePath
+        let t = Process(); t.launchPath = "/bin/sh"
+        t.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", path]
+        try? t.run()
+        NSApp.terminate(nil)
+    }
     @objc func toggleLogin() { LoginItem.set(loginBox.state == .on); refresh() }
 
     func present() {
