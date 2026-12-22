@@ -16,7 +16,7 @@ The phone page opens with five simple modes:
 | **Present** | Keynote, PowerPoint or Google Slides: start/end the show, a big Next button (swipe back), black screen, talk timer |
 | **Browse** | Swipe to scroll, top/bottom, page up/down, back/forward, bigger/smaller text, next tab |
 | **Mouse** | Full trackpad with clicks, two-finger scroll and drag, plus the keyboard |
-| **Screen** | Your Mac's screen live on the phone. Tap = click, hold = right-click, hold and move = drag, swipe = scroll, pinch = zoom. Turn the phone sideways to fill it |
+| **Screen** | Your Mac's screen live on the phone, with a big pointer. Slide anywhere to move it (your thumb never covers it), tap = click, hold = right-click, hold then slide = drag, two fingers = scroll, pinch = zoom. Prefer tapping the spot itself? Switch to *Tap where you point*. A keyboard pops up over the screen. Turn the phone sideways to fill it |
 
 ## Get it
 

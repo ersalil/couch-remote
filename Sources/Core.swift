@@ -10,7 +10,7 @@ import IOKit.pwr_mgt
 import ScreenCaptureKit
 import CoreMedia
 
-let VERSION = "0.4.0"
+let VERSION = "0.4.1"
 let BASE_PORT: UInt16 = 8777
 
 // MARK: - Token (kept so a saved phone bookmark keeps working)
@@ -317,6 +317,7 @@ func handle(_ msg: String, from c: Client) {
         }
         Mirror.update()
         c.sendText(Mirror.infoJSON())
+        if c.mirror { c.sendText(Mirror.ptrJSON()) }
         if c.mirror, let f = Mirror.lastFrame { c.sendFrameImage(f) }
     case "sr":                                                                  // ask for Screen Recording
         if !CGRequestScreenCaptureAccess() {
@@ -549,6 +550,25 @@ enum Mirror {
     static var running = false
     static var status = "idle"          // idle | starting | live | denied | unsupported | error
     static var impl: AnyObject?
+    static var ptrTimer: Timer?
+    static var lastPtr = CGPoint(x: -1, y: -1)
+
+    /// Pointer position on the mirrored display, 0…1 (the phone draws its own big cursor there).
+    static func ptrJSON() -> String {
+        let b = displayBounds, c = Mac.cursor
+        let x = b.width > 0 ? (c.x - b.minX) / b.width : 0, y = b.height > 0 ? (c.y - b.minY) / b.height : 0
+        return String(format: "{\"t\":\"ptr\",\"x\":%.4f,\"y\":%.4f}", x, y)
+    }
+    static func startPtr() {
+        ptrTimer?.invalidate(); lastPtr = CGPoint(x: -1, y: -1)
+        ptrTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { _ in
+            let c = Mac.cursor
+            guard hypot(c.x - lastPtr.x, c.y - lastPtr.y) >= 1 else { return }
+            lastPtr = c
+            let j = ptrJSON()
+            Server.clients.values.filter { $0.mirror }.forEach { $0.sendText(j) }
+        }
+    }
 
     static func setQuality(_ q: String) {
         switch q {
@@ -574,11 +594,13 @@ enum Mirror {
         guard #available(macOS 12.3, *) else { status = "unsupported"; tellWatchers(); return }
         guard CGPreflightScreenCaptureAccess() else { status = "denied"; tellWatchers(); return }
         running = true; status = "starting"
+        startPtr()
         let m = MirrorStream(); impl = m
         m.start()
     }
     static func stop() {
         running = false; status = "idle"
+        ptrTimer?.invalidate(); ptrTimer = nil
         if #available(macOS 12.3, *) { (impl as? MirrorStream)?.stop() }
         impl = nil; lastFrame = nil
     }
@@ -615,7 +637,7 @@ final class MirrorStream: NSObject, SCStreamOutput, SCStreamDelegate {
                 cfg.height = Int(h * scale) & ~1
                 cfg.minimumFrameInterval = CMTime(value: 1, timescale: Mirror.fps)
                 cfg.pixelFormat = kCVPixelFormatType_32BGRA
-                cfg.showsCursor = true
+                cfg.showsCursor = false        // the phone draws a big, lag-free cursor instead
                 cfg.queueDepth = 3
                 let s = SCStream(filter: SCContentFilter(display: d, excludingWindows: []), configuration: cfg, delegate: self)
                 do { try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: self.queue) } catch {

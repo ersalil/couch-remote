@@ -82,7 +82,7 @@ main{flex:1;min-height:0;position:relative}
   background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 .9deg,transparent .9deg 10deg);
   -webkit-mask:radial-gradient(circle,transparent calc(50% - 9px),#000 calc(50% - 9px),#000 calc(50% - 5px),transparent calc(50% - 5px));
           mask:radial-gradient(circle,transparent calc(50% - 9px),#000 calc(50% - 9px),#000 calc(50% - 5px),transparent calc(50% - 5px))}
-.dial.spin .ticks{background:repeating-conic-gradient(from 0deg,rgba(139,141,255,.65) 0 .9deg,transparent .9deg 10deg)}
+.dial.turning .ticks{background:repeating-conic-gradient(from 0deg,rgba(139,141,255,.65) 0 .9deg,transparent .9deg 10deg)}
 .seg{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--fg2);pointer-events:none;font-size:11px;font-weight:600;letter-spacing:.04em}
 .seg svg{width:24px;height:24px}
 .seg.t{top:11%;left:50%;transform:translateX(-50%)}
@@ -244,22 +244,35 @@ nav button.sel::before{content:"";position:absolute;top:-9px;width:22px;height:3
 .mtouch{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(139,141,255,.25);pointer-events:none;transition:opacity .4s,transform .4s;z-index:2}
 .mtouch.out{opacity:0;transform:scale(1.8)}
 .mtouch.hold{background:rgba(251,191,36,.35);border-color:#fbbf24}
+#mcur{position:absolute;left:0;top:0;width:30px;height:30px;margin:-3px 0 0 -5px;pointer-events:none;z-index:2;display:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+#mcur svg{width:30px;height:30px}
+#mcur::after{content:"";position:absolute;left:-13px;top:-13px;width:36px;height:36px;border-radius:50%;border:2.5px solid transparent;transition:border-color .2s,background .2s}
+#mcur.hold::after{border-color:#fbbf24;background:rgba(251,191,36,.18)}
+#mcur.drag::after{border-color:#8b8dff;background:rgba(139,141,255,.22)}
+.mstage.live #mcur{display:block}
+.mtype{display:none;position:absolute;left:8px;right:8px;bottom:8px;z-index:4;gap:6px;padding:6px;border-radius:16px;background:rgba(18,18,22,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 0 0 1px var(--line)}
+.mtype.show{display:flex}
+.mtype input{flex:1;min-width:0;height:40px;border-radius:11px;background:var(--s2);color:var(--fg);border:0;padding:0 12px;font:inherit;font-size:15px;outline:none}
+.mtype button{flex:none;width:40px;height:40px;border-radius:11px;background:var(--s3);color:var(--fg);display:grid;place-items:center;font-size:12px;font-weight:650}
+.mtype button svg{width:18px;height:18px}
+#mmode{flex:none}
+#mmode[data-v="direct"] i{transform:translateX(100%)}
 .mfloat{display:none;position:absolute;top:10px;right:10px;flex-direction:column;gap:8px;z-index:3}
 .mfloat button{width:42px;height:42px;border-radius:13px;background:rgba(20,20,24,.72);color:#fff;display:grid;place-items:center;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .mrotate{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:92%;padding:7px 12px;border-radius:999px;background:rgba(20,20,24,.85);color:var(--fg2);font-size:12px;pointer-events:none;opacity:0;transition:opacity .4s}
 .mrotate svg{width:15px;height:15px}
 @media (orientation:portrait){.mstage.live .mrotate.show{opacity:1}}
 @media (orientation:landscape) and (max-height:600px){
-  body.on-screen header,body.on-screen nav,body.on-screen .notice,body.on-screen .mbar{display:none!important}
+  body.on-screen header,body.on-screen nav,body.on-screen .notice,body.on-screen .mbar,body.on-screen #mmode{display:none!important}
   body.on-screen #v-screen{padding:0}
   body.on-screen .mstage{border-radius:0;box-shadow:none}
   body.on-screen .mstage.live .mfloat{display:flex}
   body.on-screen .mhint{bottom:8px}
 }
-body.immersive header,body.immersive nav,body.immersive .notice,body.immersive .mbar{display:none!important}
+body.immersive header,body.immersive nav,body.immersive .notice,body.immersive .mbar,body.immersive #mmode{display:none!important}
+body.immersive .mstage.live .mfloat{display:flex}
 body.immersive .view{padding:0}
 body.immersive .mstage{border-radius:0}
-body.immersive .mexit{display:grid}
 /* keys header */
 .khead{display:flex;align-items:center;justify-content:space-between;padding:0 2px}
 .khead b{font-size:17px;font-weight:650}
@@ -471,13 +484,15 @@ nav button svg{width:23px;height:23px}
         <p id="mtext"></p>
         <button class="cta" id="mcta" hidden>Ask on my Mac</button>
       </div>
-      <div class="mhint" id="mhint">Tap = click · Hold = right-click · Hold + drag = drag · Swipe = scroll · Pinch = zoom</div>
-      <button class="mexit" id="mexit" aria-label="Exit full screen"><svg class="i"><use href="#i-shrink"/></svg></button>
-      <div class="mfloat"><button class="kbdbtn" aria-label="Keyboard"><svg class="i"><use href="#i-kbd"/></svg></button><button id="mfit2" aria-label="Fit"><svg class="i"><use href="#i-zout"/></svg></button><button id="mleave" aria-label="Back to remote"><svg class="i"><use href="#i-remote"/></svg></button></div>
+      <div id="mcur"><svg viewBox="0 0 24 24"><path d="M5 2.5l14.5 11.2-6.6.9 3.6 6.9-2.6 1.3-3.6-7-5.3 4.4z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+      <div class="mhint" id="mhint"></div>
+      <div class="mfloat"><button id="mkbd2" aria-label="Keyboard"><svg class="i"><use href="#i-kbd"/></svg></button><button id="mmode2" aria-label="Switch control style"><svg class="i"><use href="#i-pad"/></svg></button><button id="mfit2" aria-label="Zoom"><svg class="i"><use href="#i-zin"/></svg></button><button id="mleave" aria-label="Back to remote"><svg class="i"><use href="#i-remote"/></svg></button></div>
+      <div class="mtype" id="mtype"><input id="mtxt" placeholder="Type — it appears on your Mac" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter"><button data-k="back" aria-label="Delete"><svg class="i"><use href="#i-bksp"/></svg></button><button data-k="enter" aria-label="Return"><svg class="i"><use href="#i-enter"/></svg></button><button data-k="esc">esc</button><button id="mtypeX" aria-label="Close keyboard"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div class="mrotate" id="mrotate"><svg class="i"><use href="#i-reset"/></svg>Turn your phone sideways for a bigger screen</div>
     </div>
+    <div class="seg-wrap" id="mmode"><i></i><button data-mm="pad">Move a pointer</button><button data-mm="direct">Tap where you point</button></div>
     <div class="mbar">
-      <button class="tile sm kbdbtn"><svg class="i"><use href="#i-kbd"/></svg><b>Keyboard</b></button>
+      <button class="tile sm" id="mkbd"><svg class="i"><use href="#i-kbd"/></svg><b>Keyboard</b></button>
       <button class="tile sm" id="mzoom"><svg class="i"><use href="#i-zout"/></svg><b>Fit</b></button>
       <button class="tile sm" id="mq"><svg class="i"><use href="#i-hd"/></svg><b id="mqLbl">Balanced</b></button>
       <button class="tile sm" id="mfull"><svg class="i"><use href="#i-expand"/></svg><b>Full screen</b></button>
@@ -604,7 +619,7 @@ function connect(){
   ws.onopen = () => { everConnected = true; setOnline(true); send('state'); Screen.reconnect(); };
   ws.onmessage = e => {
     if (typeof e.data !== 'string') { Screen.frame(e.data); return; }
-    try { const s = JSON.parse(e.data); if (s.t === 'state') render(s); else if (s.t === 'mirror') Screen.info(s); }
+    try { const s = JSON.parse(e.data); if (s.t === 'state') render(s); else if (s.t === 'mirror') Screen.info(s); else if (s.t === 'ptr') Screen.ptr(s); }
     catch (err) { console.error('render', err); }
   };
   ws.onclose = () => { setOnline(false); setTimeout(connect, 1000); };
@@ -656,6 +671,9 @@ const Screen = (() => {
   const stage = $('mstage'), img = $('mimg');
   let active = false, url = null, natW = 0, natH = 0, status = 'idle', srOK = null;
   let z = 1, px = 0, py = 0;                  // zoom + pan of the picture inside the stage
+  const cur = { x: .5, y: .5 }; let localT = 0; // where the Mac pointer is (0…1); the phone draws it big
+  const curEl = $('mcur');
+  let mm = store.get('mmode', 'pad');          // pad: slide anywhere to move the pointer · direct: tap the spot
   const quals = ['fast', 'balanced', 'sharp'], qNames = { fast: 'Smooth', balanced: 'Balanced', sharp: 'Sharp' };
   let q = store.get('mq', 'balanced');
 
@@ -668,7 +686,16 @@ const Screen = (() => {
     img.style.width = natW * base + 'px'; img.style.height = natH * base + 'px';
     img.style.transform = `translate(${px}px,${py}px) scale(${z})`;
     $('mzoom').querySelector('b').textContent = z > 1.02 ? 'Fit' : 'Zoom';
+    $('mfit2').querySelector('use').setAttribute('href', z > 1.02 ? '#i-zout' : '#i-zin');
+    $('mzoom').querySelector('use').setAttribute('href', z > 1.02 ? '#i-zout' : '#i-zin');
+    placeCur();
   }
+  function placeCur(){
+    if (!natW) return;
+    const r = img.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    curEl.style.transform = `translate(${r.left - s.left + cur.x * r.width}px,${r.top - s.top + cur.y * r.height}px)`;
+  }
+  function ptr(m){ if (Date.now() - localT < 700) return; cur.x = m.x; cur.y = m.y; placeCur(); }
   new ResizeObserver(fit).observe(stage);
 
   function setState(title, text, opts = {}){
@@ -696,19 +723,34 @@ const Screen = (() => {
       const first = !natW || pre.naturalWidth !== natW;
       natW = pre.naturalWidth; natH = pre.naturalHeight;
       img.src = u; if (url) URL.revokeObjectURL(url); url = u;
-      if (first) { fit(); status = 'live'; paint(); showHint(); rotateHint(); }
+      if (first) { status = 'live'; paint(); fit(); showHint(); rotateHint(); }
     };
     pre.src = u;
   }
   let hintT;
-  function showHint(){ if (store.get('mhintSeen', '0') === '1') return; $('mhint').classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => $('mhint').classList.remove('show'), 6000); store.set('mhintSeen', '1'); }
+  const HINTS = {
+    pad: 'Slide anywhere to move the pointer · Tap = click · Hold = right-click · Hold, then slide = drag · Two fingers = scroll · Pinch = zoom',
+    direct: 'Tap the spot to click · Hold = right-click · Hold, then move = drag · Swipe or two fingers = scroll · Pinch = zoom' };
+  function showHint(force){
+    const key = 'mhint-' + mm;
+    if (!force && store.get(key, '0') === '1') return;
+    $('mhint').textContent = HINTS[mm]; $('mhint').classList.add('show');
+    clearTimeout(hintT); hintT = setTimeout(() => $('mhint').classList.remove('show'), 7000); store.set(key, '1');
+  }
   function info(m){ status = m.status; paint(); }
   let rotT;
   function rotateHint(){ const r = $('mrotate'); r.classList.add('show'); clearTimeout(rotT); rotT = setTimeout(() => r.classList.remove('show'), 5000); }
-  $('mfit2').addEventListener('click', () => { buzz(5); z = 1; fit(); });
-  $('mleave').addEventListener('click', () => { buzz(5); showTab('media'); });
+  function toggleZoom(){
+    buzz(5);
+    if (z > 1.02) { z = 1; fit(); return; }
+    const W = stage.clientWidth, H = stage.clientHeight, base = Math.min(W / natW, H / natH);
+    z = 2.5; px = W / 2 - cur.x * natW * base * z; py = H / 2 - cur.y * natH * base * z; fit();   // zoom in around the pointer
+  }
+  $('mfit2').addEventListener('click', toggleZoom);
+  $('mleave').addEventListener('click', () => { buzz(5); if (document.body.classList.contains('immersive')) exitImmersive(); else showTab('media'); });
+  const leaveIcon = () => $('mleave').querySelector('use').setAttribute('href', document.body.classList.contains('immersive') ? '#i-shrink' : '#i-remote');
   function start(){ active = true; status = 'starting'; natW = 0; paint(); send('mirror q ' + q); send('mirror on'); }
-  function stop(){ if (!active) return; active = false; send('mirror off'); stage.classList.remove('live'); natW = 0; exitImmersive(); }
+  function stop(){ if (!active) return; active = false; send('mirror off'); stage.classList.remove('live'); natW = 0; closeType(); exitImmersive(); }
   function setSR(ok, w){ srOK = ok; who = w || who; if (active) { if (ok && status === 'denied') start(); else paint(); } }
 
   // quality
@@ -716,93 +758,177 @@ const Screen = (() => {
   paintQ();
   $('mq').addEventListener('click', () => { q = quals[(quals.indexOf(q) + 1) % 3]; store.set('mq', q); paintQ(); buzz(5); send('mirror q ' + q); });
   $('mcta').addEventListener('click', () => { send('sr'); buzz(10); $('mtext').innerHTML += '<br><br>Look at your Mac now.'; });
-  $('mzoom').addEventListener('click', () => { buzz(5); if (z > 1.02) z = 1; else { z = 2; const W = stage.clientWidth, H = stage.clientHeight; px = -W / 2; py = -H / 2; } fit(); });
+  $('mzoom').addEventListener('click', toggleZoom);
 
   // phone full screen (landscape-friendly)
-  function enterImmersive(){ document.body.classList.add('immersive'); try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {} setTimeout(fit, 300); }
-  function exitImmersive(){ if (!document.body.classList.contains('immersive')) return; document.body.classList.remove('immersive'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} setTimeout(fit, 300); }
+  function enterImmersive(){ document.body.classList.add('immersive'); leaveIcon(); try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {} setTimeout(fit, 300); }
+  function exitImmersive(){ if (!document.body.classList.contains('immersive')) return; document.body.classList.remove('immersive'); leaveIcon(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} setTimeout(fit, 300); }
   $('mfull').addEventListener('click', () => { buzz(5); enterImmersive(); });
-  $('mexit').addEventListener('click', () => { buzz(5); exitImmersive(); });
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { document.body.classList.remove('immersive'); setTimeout(fit, 300); } });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { document.body.classList.remove('immersive'); leaveIcon(); setTimeout(fit, 300); } });
 
-  // ---- touch: tap = click, double-tap = double-click, hold = right-click, hold+drag = drag,
-  //      one-finger swipe = scroll, two fingers = pinch-zoom / pan the picture
+  // control style
+  function setMM(m, announce){
+    mm = m; store.set('mmode', m);
+    $('mmode').dataset.v = m;
+    document.querySelectorAll('[data-mm]').forEach(b => b.classList.toggle('sel', b.dataset.mm === m));
+    $('mmode2').querySelector('use').setAttribute('href', m === 'pad' ? '#i-pad' : '#i-touch');
+    if (announce) showHint(true);
+  }
+  document.querySelectorAll('[data-mm]').forEach(b => b.addEventListener('click', () => { buzz(5); setMM(b.dataset.mm, true); }));
+  $('mmode2').addEventListener('click', () => { buzz(5); setMM(mm === 'pad' ? 'direct' : 'pad', true); });
+  setMM(mm);
+
+  // keyboard over the screen: every letter goes to the Mac as you type
+  const tb = $('mtype'), tx = $('mtxt'); let typed = '';
+  function openType(){ tb.classList.add('show'); tx.value = ''; typed = ''; tx.focus(); }
+  function closeType(){ tb.classList.remove('show'); tx.blur(); }
+  [$('mkbd'), $('mkbd2')].forEach(b => b.addEventListener('click', () => { buzz(5); tb.classList.contains('show') ? closeType() : openType(); }));
+  $('mtypeX').addEventListener('click', () => { buzz(5); closeType(); });
+  tx.addEventListener('input', () => {
+    const v = tx.value; let i = 0;
+    while (i < typed.length && i < v.length && typed[i] === v[i]) i++;
+    for (let n = typed.length - i; n > 0; n--) send('k back');
+    if (v.length > i) send('t ' + v.slice(i));
+    typed = v;
+    if (v.length > 40 && v.endsWith(' ')) { tx.value = ''; typed = ''; }
+  });
+  tx.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); send('k enter'); tx.value = ''; typed = ''; }
+    else if (e.key === 'Backspace' && !tx.value) send('k back');
+  });
+  tb.querySelectorAll('[data-k]').forEach(b => {
+    b.addEventListener('mousedown', e => e.preventDefault());         // keep the phone keyboard open
+    b.addEventListener('click', () => { buzz(5); send('k ' + b.dataset.k); if (b.dataset.k !== 'back') { tx.value = ''; typed = ''; } else if (typed) { typed = typed.slice(0, -1); tx.value = typed; } tx.focus(); });
+  });
+
+  // ---- touch. Two styles:
+  //  pad    (default) slide anywhere = move the pointer, so your thumb never hides it. Tap = click where the pointer is.
+  //  direct tap the spot to click it.
+  //  Both: hold = right-click, hold then move = drag, two fingers = scroll (with momentum), pinch = zoom the picture,
+  //        two-finger tap = right-click.
   const norm = (cx, cy) => { const r = img.getBoundingClientRect(); return [(cx - r.left) / r.width, (cy - r.top) / r.height]; };
   const inside = ([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1;
+  const clamp01 = v => Math.min(.9995, Math.max(0, v));
   const f3 = v => v.toFixed(4);
-  let g = null, holdT = null, dot = null, raf = 0, sx = 0, sy = 0;
-  const flushScroll = () => { raf = 0; if (sx || sy) { send(`s ${Math.round(sy)} ${Math.round(sx)}`); sx = sy = 0; } };
-  const ratio = () => { const r = img.getBoundingClientRect(); return r.width ? (natW / r.width) * 0.9 : 1; };
-  function mark(x, y, cls){
-    const r = stage.getBoundingClientRect(); const d = document.createElement('div');
-    d.className = 'mtouch' + (cls ? ' ' + cls : ''); d.style.left = (x - r.left) + 'px'; d.style.top = (y - r.top) + 'px';
-    stage.appendChild(d); return d;
+  let g = null, holdT = null, raf = 0, sx = 0, sy = 0, paRaf = 0, vx = 0, vy = 0, inert = 0;
+  const flushScroll = () => { raf = 0; const iy = Math.round(sy), ix = Math.round(sx); if (iy || ix) { send(`s ${iy} ${ix}`); sy -= iy; sx -= ix; } };
+  const ratio = () => { const r = img.getBoundingClientRect(); return r.width ? natW / r.width : 1; };
+  const sendPtr = () => { if (paRaf) return; paRaf = requestAnimationFrame(() => { paRaf = 0; send(`pa ${f3(cur.x)} ${f3(cur.y)}`); }); };
+  const skip = e => !!(e.target.closest && e.target.closest('button, .mtype'));
+  const pair = (a, b) => ({ d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), mx: (a.clientX + b.clientX) / 2, my: (a.clientY + b.clientY) / 2 });
+
+  function ripple(right){
+    const r = img.getBoundingClientRect(), s0 = stage.getBoundingClientRect(), d = document.createElement('div');
+    d.className = 'mtouch' + (right ? ' hold' : '');
+    d.style.left = (r.left - s0.left + cur.x * r.width) + 'px'; d.style.top = (r.top - s0.top + cur.y * r.height) + 'px';
+    stage.appendChild(d); requestAnimationFrame(() => d.classList.add('out')); setTimeout(() => d.remove(), 450);
   }
-  const fade = d => { if (!d) return; d.classList.add('out'); setTimeout(() => d.remove(), 400); };
+  function follow(){                                    // when zoomed in, slide the picture so the pointer stays in view
+    if (z <= 1.02) return;
+    const r = img.getBoundingClientRect(), s0 = stage.getBoundingClientRect(), m = 56;
+    const cx = r.left - s0.left + cur.x * r.width, cy = r.top - s0.top + cur.y * r.height;
+    let moved = false;
+    if (cx < m) { px += m - cx; moved = true; } else if (cx > s0.width - m) { px -= cx - (s0.width - m); moved = true; }
+    if (cy < m) { py += m - cy; moved = true; } else if (cy > s0.height - m) { py -= cy - (s0.height - m); moved = true; }
+    if (moved) fit();
+  }
+  function nudge(dx, dy, dt){                           // trackpad-style: faster slides go further
+    const r = img.getBoundingClientRect(); if (!r.width) return;
+    const v = Math.hypot(dx, dy) / Math.max(dt, 8);
+    const gain = (prefs.spd / 18) * (0.6 + Math.min(v, 2.5) * 1.2);
+    cur.x = clamp01(cur.x + dx / r.width * gain); cur.y = clamp01(cur.y + dy / r.height * gain);
+    localT = Date.now(); placeCur(); follow(); sendPtr();
+  }
+  function scrollBy(dx, dy, dt){                        // the page follows your fingers
+    const k = (prefs.natural ? 1 : -1) * ratio();
+    sx += dx * k; sy += dy * k; if (!raf) raf = requestAnimationFrame(flushScroll);
+    const w = Math.max(dt, 8); vx = .5 * vx + .5 * dx / w; vy = .5 * vy + .5 * dy / w;
+  }
+  function stopCoast(){ if (inert) cancelAnimationFrame(inert); inert = 0; }
+  function coast(){
+    stopCoast(); let last = performance.now();
+    const step = now => {
+      const dt = Math.min(now - last, 40); last = now;
+      const f = Math.pow(.994, dt); vx *= f; vy *= f;
+      if (Math.hypot(vx, vy) < .04) { inert = 0; return; }
+      const k = (prefs.natural ? 1 : -1) * ratio(); sx += vx * dt * k; sy += vy * dt * k; flushScroll();
+      inert = requestAnimationFrame(step);
+    };
+    inert = requestAnimationFrame(step);
+  }
 
   stage.addEventListener('touchstart', e => {
-    if (!stage.classList.contains('live')) return;
-    e.preventDefault();
-    clearTimeout(holdT);
-    if (e.touches.length >= 2) {                       // pinch / pan the picture
-      if (g && g.mode === 'drag') send('pd 0');
-      fade(dot); dot = null;
-      const [a, b] = e.touches;
-      g = { mode: 'pinch', d0: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z0: z,
-            mx: (a.clientX + b.clientX) / 2, my: (a.clientY + b.clientY) / 2, px0: px, py0: py };
+    if (!stage.classList.contains('live') || skip(e)) return;
+    e.preventDefault(); stopCoast();
+    if (e.touches.length >= 2) {
+      clearTimeout(holdT); curEl.classList.remove('hold');
+      if (g && g.mode === 'drag') { send(`pd 0 ${f3(cur.x)} ${f3(cur.y)}`); curEl.classList.remove('drag'); }
+      const t = pair(e.touches[0], e.touches[1]);
+      g = { mode: 'two', t0: Date.now(), d0: t.d, mx0: t.mx, my0: t.my, lx: t.mx, ly: t.my, lt: Date.now(), z0: z, px0: px, py0: py };
       return;
     }
-    const t = e.touches[0];
-    g = { mode: 'tap', x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: Date.now() };
-    dot = mark(t.clientX, t.clientY);
-    holdT = setTimeout(() => {                          // long press
-      if (!g || g.mode !== 'tap') return;
-      g.mode = 'held'; buzz(25); dot && dot.classList.add('hold');
-    }, 450);
+    if (g) return;
+    const t = e.touches[0], now = Date.now();
+    g = { mode: 'one', x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: now, lt: now, moved: false, held: false, ok: true };
+    if (mm === 'direct') {
+      const p = norm(t.clientX, t.clientY); g.ok = inside(p);
+      if (g.ok) { cur.x = clamp01(p[0]); cur.y = clamp01(p[1]); localT = now; placeCur(); }
+    }
+    holdT = setTimeout(() => { if (!g || g.mode !== 'one' || g.moved || !g.ok) return; g.held = true; buzz(25); curEl.classList.add('hold'); }, 420);
   }, { passive: false });
 
   stage.addEventListener('touchmove', e => {
     if (!g) return; e.preventDefault();
-    if (g.mode === 'pinch' && e.touches.length >= 2) {
-      const [a, b] = e.touches, r = stage.getBoundingClientRect();
-      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      const mx = (a.clientX + b.clientX) / 2, my = (a.clientY + b.clientY) / 2;
-      const nz = Math.max(1, Math.min(5, g.z0 * d / g.d0));
-      // keep the point under the fingers steady while zooming, and follow the fingers
-      const ox = g.mx - r.left, oy = g.my - r.top;
-      px = (mx - r.left) - (ox - g.px0) * (nz / g.z0); py = (my - r.top) - (oy - g.py0) * (nz / g.z0);
-      z = nz; fit(); return;
+    const now = Date.now();
+    if (g.mode === 'two' || g.mode === 'scroll2' || g.mode === 'pinch') {
+      if (e.touches.length < 2) return;
+      const t = pair(e.touches[0], e.touches[1]);
+      if (g.mode === 'two') {
+        if (Math.abs(t.d - g.d0) > 30) { g.mode = 'pinch'; Object.assign(g, { d0: t.d, mx0: t.mx, my0: t.my, z0: z, px0: px, py0: py }); }
+        else if (Math.hypot(t.mx - g.mx0, t.my - g.my0) > 8) { g.mode = 'scroll2'; g.lx = t.mx; g.ly = t.my; g.lt = now; }
+      }
+      if (g.mode === 'pinch') {
+        const r = stage.getBoundingClientRect(), nz = Math.max(1, Math.min(6, g.z0 * t.d / g.d0));
+        const ox = g.mx0 - r.left, oy = g.my0 - r.top;   // keep the spot under your fingers steady
+        px = (t.mx - r.left) - (ox - g.px0) * (nz / g.z0); py = (t.my - r.top) - (oy - g.py0) * (nz / g.z0);
+        z = nz; fit();
+      } else if (g.mode === 'scroll2') {
+        scrollBy(t.mx - g.lx, t.my - g.ly, now - g.lt); g.lx = t.mx; g.ly = t.my; g.lt = now;
+      }
+      return;
     }
-    const t = e.touches[0]; const dx = t.clientX - g.x, dy = t.clientY - g.y;
-    g.x = t.clientX; g.y = t.clientY;
-    if (dot) { const r = stage.getBoundingClientRect(); dot.style.left = (t.clientX - r.left) + 'px'; dot.style.top = (t.clientY - r.top) + 'px'; }
-    const far = Math.hypot(t.clientX - g.x0, t.clientY - g.y0) > 10;
-    if (g.mode === 'tap' && far) { clearTimeout(holdT); g.mode = 'scroll'; fade(dot); dot = null; }
-    if (g.mode === 'held' && far) {                      // hold then move = drag
-      const p0 = norm(g.x0, g.y0); g.mode = 'drag'; send(`pd 1 ${f3(p0[0])} ${f3(p0[1])}`);
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, dt = now - g.lt;
+    g.x = t.clientX; g.y = t.clientY; g.lt = now;
+    if (!g.moved) {
+      if (Math.hypot(t.clientX - g.x0, t.clientY - g.y0) < 9) return;
+      g.moved = true; clearTimeout(holdT); curEl.classList.remove('hold');
+      if (g.held) { g.mode = 'drag'; curEl.classList.add('drag'); send(`pd 1 ${f3(cur.x)} ${f3(cur.y)}`); }
+      else g.mode = mm === 'direct' ? 'swipe' : 'move';
     }
-    if (g.mode === 'drag') { const p = norm(t.clientX, t.clientY); send(`pa ${f3(p[0])} ${f3(p[1])}`); }
-    if (g.mode === 'scroll') {
-      const k = (prefs.natural ? 1 : -1) * ratio();
-      sx += dx * k; sy += dy * k; if (!raf) raf = requestAnimationFrame(flushScroll);
-    }
+    if (g.mode === 'move' || (g.mode === 'drag' && mm === 'pad')) nudge(dx, dy, dt);
+    else if (g.mode === 'drag') { const p = norm(t.clientX, t.clientY); cur.x = clamp01(p[0]); cur.y = clamp01(p[1]); localT = now; placeCur(); sendPtr(); }
+    else if (g.mode === 'swipe') scrollBy(dx, dy, dt);
   }, { passive: false });
 
   const end = e => {
     if (!g) return; e.preventDefault();
     if (e.touches.length) return;                       // wait for the last finger
-    clearTimeout(holdT);
-    const p = norm(g.x0, g.y0);
-    if (g.mode === 'tap' && inside(p)) { buzz(8); send(`pc ${f3(p[0])} ${f3(p[1])} l`); }
-    else if (g.mode === 'held' && inside(p)) { send(`pc ${f3(p[0])} ${f3(p[1])} r`); }
-    else if (g.mode === 'drag') { const q2 = norm(g.x, g.y); send(`pd 0 ${f3(q2[0])} ${f3(q2[1])}`); }
-    fade(dot); dot = null; g = null;
+    clearTimeout(holdT); curEl.classList.remove('hold', 'drag');
+    const dur = Date.now() - g.t0, recent = Date.now() - g.lt < 90;
+    if (g.mode === 'one' && !g.moved && g.ok) {
+      if (g.held) { send(`pc ${f3(cur.x)} ${f3(cur.y)} r`); ripple(true); }
+      else { buzz(8); send(`pc ${f3(cur.x)} ${f3(cur.y)} l`); ripple(false); }
+    } else if (g.mode === 'drag') { send(`pd 0 ${f3(cur.x)} ${f3(cur.y)}`); }
+    else if (g.mode === 'two' && dur < 350) { buzz(12); send(`pc ${f3(cur.x)} ${f3(cur.y)} r`); ripple(true); }
+    else if ((g.mode === 'scroll2' || g.mode === 'swipe') && recent) coast();
+    if (g.mode === 'move') localT = Date.now();
+    g = null;
   };
   stage.addEventListener('touchend', end, { passive: false });
   stage.addEventListener('touchcancel', end, { passive: false });
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (active) { send('mirror off'); } } else if (active) start(); });
-  return { start, stop, frame, info, setSR, reconnect(){ if (active) start(); }, get active(){ return active; } };
+  return { start, stop, frame, info, setSR, ptr, reconnect(){ if (active) start(); }, get active(){ return active; } };
 })();
 
 /* ---------- tabs ---------- */
@@ -935,7 +1061,7 @@ const seek = dir => send('k ' + (mode === 'yt' ? (dir < 0 ? 'j' : 'l') : (dir < 
     const a = angle(e); let d = a - st.last;
     if (d > 180) d -= 360; if (d < -180) d += 360;
     st.last = a; st.acc += d;
-    if (Math.abs(st.acc) > 8) { stopRepeat(); dial.classList.add('spin'); }
+    if (Math.abs(st.acc) > 8) { stopRepeat(); dial.classList.add('turning'); }
     rot += d; ticks.style.transform = `rotate(${rot}deg)`;
     const steps = Math.trunc(st.acc / STEP);
     while (st.sent < steps) { seek(1); st.sent++; buzz(6); }
@@ -944,7 +1070,7 @@ const seek = dir => send('k ' + (mode === 'yt' ? (dir < 0 ? 'j' : 'l') : (dir < 
   });
   const end = () => {
     if (!st) return;
-    stopRepeat(); dial.classList.remove('spin');
+    stopRepeat(); dial.classList.remove('turning');
     if (!st.repeated && Math.abs(st.acc) <= 8 && Date.now() - st.t < 600) act(segOf(st.a0));
     if (st.sent) { hideBadge(); $('hint').style.opacity = 0; store.set('spun', '1'); }
     st = null;
